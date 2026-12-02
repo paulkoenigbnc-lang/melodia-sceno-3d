@@ -2272,24 +2272,52 @@ neonGlow.scale.set(7, 2.6, 1); neonGlow.position.set(-7.7, 4.3, 0); RIG.add(neon
 const AMBER = new THREE.Color(0xff9a3c);
 // SCÉNO FINALE : pluie sur 3 ponts au-dessus de la scène + 2 draps avec écran live en losange
 const finale = new THREE.Group(); scene.add(finale);
-const PONTS = [{x: -5.4, y: 8.0, n: 26, w: 15}, {x: -3.65, y: 7.0, n: 22, w: 12.6}, {x: -1.9, y: 6.0, n: 16, w: 9.4}];
+const PONTS = [{x: -5.4, y: 8.7, n: 26, w: 15}, {x: -3.65, y: 7.0, n: 22, w: 12.6}, {x: -1.9, y: 6.0, n: 16, w: 9.4}];
 const fBars = [], pontLights = [];
 const segGeoF = new THREE.CylinderGeometry(0.06, 0.06, 0.185, 8);
 PONTS.forEach((P, pi) => {
-  gbox(finale, 0.3, 0.3, P.w + 0.8, P.x, P.y + 0.15, 0, std(0x2a2a30, 0.5));
+  gbox(finale, 0.2, 0.18, P.w + 0.8, P.x, P.y + 0.12, 0, std(0x2a2a30, 0.5));
   [-1, 1].forEach(sd => gbox(finale, 0.02, 12.9 - P.y, 0.02, P.x, (12.9 + P.y) / 2, sd * (P.w / 2 + 0.2), std(0x222226)));
   for (let k = 0; k < P.n; k++) {
-    const z = -P.w / 2 + (k + 0.5) * P.w / P.n, len = rnd() < 0.5 ? 1 : 2, segs = len * 5, top = P.y - 0.05 - rnd() * 0.25;
+    const z = -P.w / 2 + (k + 0.5) * P.w / P.n, len = rnd() < 0.5 ? 1 : 2, segs = len * 5, top = pi === 0 ? P.y - 0.1 : P.y - 0.05 - rnd() * 0.25;
     const col = rnd() < 0.25 ? RED : ORANGE, mats = [];
     gbox(finale, 0.01, P.y - top + 0.05, 0.01, P.x, (P.y + top) / 2, z, std(0x222226));
     for (let j = 0; j < segs; j++) { const mat = new THREE.MeshBasicMaterial({color: OFF.clone(), fog: false}); const m = new THREE.Mesh(segGeoF, mat); m.position.set(P.x, top - (j + 0.5) * 0.2, z); finale.add(m); mats.push(mat); }
-    fBars.push({pi, len, mats, col, ph: rnd(), sp: 0.7 + rnd() * 0.5});
+    fBars.push({pi, k, z, len, mats, col, ph: rnd(), sp: 0.7 + rnd() * 0.5});
   }
   const l = new THREE.PointLight(0xff7a2a, 0, 14, 2); l.position.set(P.x + 0.6, P.y - 1.5, 0); finale.add(l); pontLights.push(l);
 });
+const FONT = {M: ['1.1', '111', '1.1', '1.1', '1.1'], E: ['111', '1..', '111', '1..', '111'], L: ['1..', '1..', '1..', '1..', '111'], O: ['111', '1.1', '1.1', '1.1', '111'], D: ['11.', '1.1', '1.1', '1.1', '11.'], I: ['1', '1', '1', '1', '1'], A: ['111', '1.1', '111', '1.1', '1.1']};
+const MSG = [];
+'MELODIA'.split('').forEach((ch, i) => { if (i) MSG.push('.....'); const g = FONT[ch]; for (let c = 0; c < g[0].length; c++) MSG.push(g.map(r => r[c]).join('')); });
+const msgAt = (k, j) => { const c = 25 - k; return c >= 0 && c < MSG.length && j < 5 && MSG[c][j] === '1'; };
+const T_BLACK = 2.1, T_MSG = 4.8;
 // draps 2 m × 3,5 m posés au sol, écran 2 × 2 m en losange dedans
 const lc = document.createElement('canvas'); lc.width = lc.height = 256;
 const lx = lc.getContext('2d'); const liveTex = new THREE.CanvasTexture(lc); liveTex.minFilter = THREE.LinearFilter; liveTex.generateMipmaps = false; liveTex.center.set(0.5, 0.5); liveTex.rotation = -Math.PI / 4; liveTex.repeat.set(0.72, 0.72);
+const kc = document.createElement('canvas'); kc.width = kc.height = 256; const kx = kc.getContext('2d');
+function drawScreens(now, id, t, beat) {
+  if (id === 'inv' && t < T_BLACK) {
+    lx.fillStyle = '#000'; lx.fillRect(0, 0, 256, 256);
+    const n = 3 - Math.floor(t / (T_BLACK / 3)), f = (t % (T_BLACK / 3)) / (T_BLACK / 3);
+    lx.strokeStyle = 'rgba(228,32,42,0.9)'; lx.lineWidth = 6; lx.beginPath(); lx.arc(128, 128, 82, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - f)); lx.stroke();
+    lx.fillStyle = '#f2efe9'; lx.font = '800 120px Archivo, Helvetica, Arial, sans-serif'; lx.textAlign = 'center'; lx.textBaseline = 'middle'; lx.fillText(String(Math.max(1, n)), 128, 136);
+    liveTex.needsUpdate = true; return;
+  }
+  if (id === 'inv' && t < T_MSG) { lx.fillStyle = '#000'; lx.fillRect(0, 0, 256, 256); lx.fillStyle = 'rgba(228,32,42,' + (0.6 + 0.4 * Math.sin(now * 6)) + ')'; lx.font = '800 34px Archivo, Helvetica, Arial, sans-serif'; lx.textAlign = 'center'; lx.textBaseline = 'middle'; lx.fillText('MELODÌA', 128, 128); liveTex.needsUpdate = true; return; }
+  drawLive(now, id === 'm1' ? 0.5 : 1);
+  if (id === 'm1') return;
+  if (id === 'drop') {
+    kx.drawImage(lc, 0, 0);
+    lx.fillStyle = '#000'; lx.fillRect(0, 0, 256, 256);
+    lx.save(); lx.translate(128, 128); lx.rotate(now * 0.6);
+    for (let i = 0; i < 6; i++) { lx.save(); lx.rotate(i * Math.PI / 3); if (i % 2) lx.scale(1, -1); lx.beginPath(); lx.moveTo(0, 0); lx.arc(0, 0, 190, -Math.PI / 6, Math.PI / 6); lx.closePath(); lx.clip(); lx.drawImage(kc, 60, 60, 136, 136, -10, -68, 200, 136); lx.restore(); }
+    lx.restore();
+  }
+  lx.globalCompositeOperation = 'multiply'; lx.fillStyle = id === 'drop' && Math.floor(t * 2.07) % 4 === 3 ? '#ff4a3a' : '#ffb35a'; lx.fillRect(0, 0, 256, 256); lx.globalCompositeOperation = 'source-over';
+  if (id === 'drop' && beat < 0.12) { lx.fillStyle = 'rgba(255,230,190,0.35)'; lx.fillRect(0, 0, 256, 256); }
+  liveTex.needsUpdate = true;
+}
 function drawLive(t, hot) {
   lx.fillStyle = '#060606'; lx.fillRect(0, 0, 256, 256);
   for (let k = 0; k < 5; k++) { const a = -0.9 + k * 0.45 + Math.sin(t * 0.7 + k) * 0.12; lx.save(); lx.translate(128 + (k - 2) * 30, -10); lx.rotate(a * 0.4); const g = lx.createLinearGradient(0, 0, 0, 230); g.addColorStop(0, 'rgba(255,255,255,' + (0.28 * hot) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)'); lx.fillStyle = g; lx.beginPath(); lx.moveTo(-3, 0); lx.lineTo(3, 0); lx.lineTo(26, 230); lx.lineTo(-26, 230); lx.fill(); lx.restore(); }
@@ -2305,10 +2333,17 @@ function drawLive(t, hot) {
 }
 let liveTick = 0;
 const drapeMats = [];
-const dc = document.createElement('canvas'); dc.width = 16; dc.height = 256;
+const dc = document.createElement('canvas'); dc.width = 64; dc.height = 256;
 const dx = dc.getContext('2d'); const dg = dx.createLinearGradient(0, 0, 0, 256);
-dg.addColorStop(0, '#2a1606'); dg.addColorStop(0.55, '#9a4f16'); dg.addColorStop(1, '#ffb066'); dx.fillStyle = dg; dx.fillRect(0, 0, 16, 256);
+dg.addColorStop(0, '#2a1606'); dg.addColorStop(0.55, '#9a4f16'); dg.addColorStop(1, '#ffb066'); dx.fillStyle = dg; dx.fillRect(0, 0, 64, 256);
 const drapeTex = new THREE.CanvasTexture(dc);
+const drops2 = Array.from({length: 9}, (_, i) => ({x: 4 + i * 7 + rnd() * 3, ph: rnd(), sp: 0.5 + rnd() * 0.5}));
+function drawDrape(t, rain) {
+  dx.globalAlpha = 1; dx.fillStyle = dg; dx.fillRect(0, 0, 64, 256);
+  if (rain <= 0) { drapeTex.needsUpdate = true; return; }
+  drops2.forEach(d => { const y = ((t * d.sp + d.ph) % 1) * 330 - 60; const g = dx.createLinearGradient(0, y - 70, 0, y); g.addColorStop(0, 'rgba(255,190,110,0)'); g.addColorStop(1, 'rgba(255,235,190,' + rain + ')'); dx.fillStyle = g; dx.fillRect(d.x - 1.5, y - 70, 3, 70); });
+  drapeTex.needsUpdate = true;
+}
 [-1, 1].forEach(sd => {
   const g = new THREE.PlaneGeometry(2.1, 3.5, 28, 1), ps = g.attributes.position;
   for (let k = 0; k < ps.count; k++) ps.setZ(k, 0.035 * Math.sin(ps.getX(k) * 15));
@@ -2322,7 +2357,7 @@ const drapeTex = new THREE.CanvasTexture(dc);
 });
 function updateFinale(now, t) {
   const id = mode.id, b = t * 2.07, beat = b - Math.floor(b);
-  if (liveTick++ % 2 === 0) drawLive(now, id === 'm1' ? 0.5 : 1);
+  if (liveTick++ % 2 === 0) { drawScreens(now, id, t, beat); drawDrape(now, id === 'inv' ? (t > T_MSG + 1.2 ? 0.9 : 0) : id === 'wave' ? 1 : id === 'drop' ? 0.5 : 0); }
   const sum = [0, 0, 0], cnt = [0, 0, 0];
   fBars.forEach(B => {
     const L = B.mats.length;
@@ -2330,17 +2365,18 @@ function updateFinale(now, t) {
       let v;
       if (id === 'm1') v = 0.55;
       else if (id === 'inv') {
-        if (t < 1.4) v = 0;
-        else if (t < 2.6) v = Math.min(1, Math.max(0, (t - 1.4 - (2 - B.pi) * 0.3) / 0.15));
+        if (t < T_BLACK) v = 0;
+        else if (t < T_MSG) { const u = (t - T_BLACK) / (T_MSG - T_BLACK), zz = 8 - u * 2 * 16 + (u > 0.5 ? 16 * 2 * (u - 0.5) * 2 : 0); const pos = u < 0.5 ? 8 - u * 32 : -8 + (u - 0.5) * 32; const d = Math.abs(B.z - pos); v = d < 0.9 ? 1 - d / 0.9 : 0; }
+        else if (t < T_MSG + 1.2) v = Math.min(1, Math.max(0, (t - T_MSG - (2 - B.pi) * 0.3) / 0.15));
         else { const p = ((t * B.sp * 0.9 + B.ph) % 1) * (B.len + 1.2), s0 = j * 0.2, d = p - s0; v = Math.max(0.22, d >= 0 && d < 0.9 ? 1 - d / 0.9 : 0); }
       } else if (id === 'wave') { const p = ((t * B.sp * 1.4 + B.ph) % 1) * (B.len + 1.0), d = p - j * 0.2; v = Math.max(0.06, d >= 0 && d < 0.7 ? 1 - d / 0.7 : 0); }
       else v = beat < 0.18 ? 1 : 0.1;
-      m.color.copy(OFF).lerp(B.col, v); sum[B.pi] += v; cnt[B.pi]++;
+      m.color.copy(OFF).lerp(id === 'inv' && t < T_MSG ? RED : B.col, v); sum[B.pi] += v; cnt[B.pi]++;
     });
   });
   pontLights.forEach((l, i) => { l.intensity = sum[i] / cnt[i] * 2.2; });
   let dk = 0.38;
-  if (id === 'inv') dk = t < 1.4 ? 0.02 : 0.8 + 0.08 * Math.sin(now * 3);
+  if (id === 'inv') dk = t < T_MSG ? 0.02 : 0.8 + 0.08 * Math.sin(now * 3);
   else if (id === 'wave') dk = 0.45 + 0.35 * pulse(t * 1.1);
   else if (id === 'drop') dk = beat < 0.18 ? 0.95 : 0.3;
   drapeMats.forEach(m => { if (m.up) m.up.intensity = dk * 1.5; else m.emissiveIntensity = dk; });
@@ -2406,12 +2442,12 @@ function updateRig(now, t) {
   lyres.forEach(L => {
     let lv = 0, col = WHITE, sp = 1, amp = 0.35;
     if (id === 'm1') { sp = 0.25; amp = 0.15; if (L.kind === 'wash') { lv = 0.018; col = AMBER; } else if (L.kind === 'spot' && L.grp.position.x < -6) { lv = 0.02; col = AMBER; } }
-    else if (id === 'inv') { if (t > 1.4) { lv = L.kind === 'beam' ? 0.035 : L.kind === 'spot' ? 0.03 : 0.02; col = L.kind === 'beam' ? WHITE : RED; sp = 0.6; } }
+    else if (id === 'inv') { if (t > T_MSG) { lv = L.kind === 'beam' ? 0.035 : L.kind === 'spot' ? 0.03 : 0.02; col = L.kind === 'beam' ? WHITE : RED; sp = 0.6; } }
     else if (id === 'wave') { lv = L.kind === 'beam' ? 0.03 : 0.022; col = L.kind === 'beam' ? WHITE : Math.floor(now * 0.5 + L.ph * 0.1) % 2 ? RED : AMBER; sp = 1.2; amp = 0.45; }
     else { lv = beat < 0.18 ? (L.kind === 'beam' ? 0.045 : 0.028) : 0; col = L.kind === 'beam' ? WHITE : Math.floor(b) % 2 ? RED : AMBER; sp = 0.4; }
     if (L.kind === 'crowd') {
       if (id === 'm1') { lv = 0.022; col = AMBER; sp = 0.3; amp = 0.25; }
-      else if (id === 'inv') { lv = t > 1.4 ? 0.04 : 0; sp = 0.7; amp = 0.4; }
+      else if (id === 'inv') { lv = t > T_MSG ? 0.04 : 0; sp = 0.7; amp = 0.4; }
       else if (id === 'wave') { lv = 0.035; sp = 1.1; amp = 0.5; }
       else { lv = beat < 0.25 ? 0.05 : 0.012; sp = 0.5; amp = 0.45; }
       const sg = L.grp.position.z >= 0 ? 1 : -1;
@@ -2427,7 +2463,7 @@ function updateRig(now, t) {
   flowers.forEach(F => {
     let v;
     if (id === 'm1') v = 0.75 + 0.25 * Math.sin(now * 1.2 + F.i);
-    else if (id === 'inv') v = t > 1.4 ? 1 : 0.15;
+    else if (id === 'inv') v = t > T_MSG ? 1 : 0;
     else if (id === 'wave') v = 0.5 + 0.5 * Math.sin(now * 4 - Math.abs(F.i - 2.5) * 1.2);
     else v = beat < 0.2 ? 1 : 0.25;
     F.mat.color.copy(AMBER).multiplyScalar(v); F.glow.material.color.setRGB(0.55 * v, 0.3 * v, 0.1 * v);
@@ -2473,7 +2509,7 @@ const MODES = [
     tv: 'Premier morceau de Piazza : noir, le rideau tombe, le mur de tubes et l’écran apparaissent et le voile s’allume en blanc.',
     p: (t, f) => { if (t < 1.4) return [0, ORANGE]; const v = Math.min(1, Math.max(0, (t - 1.4 - (3 - f) * 0.3) / 0.12)); return [v, ORANGE]; },
     g: (t, d) => { if (t < 1.4) return [0, ORANGE, false]; const v = Math.min(1, Math.max(0, (t - 1.4 - d.arc * 0.35) / 0.15)); return [v, ORANGE, t > 1.9 + d.arc * 0.35]; }, screen: (t) => t > 1.4,
-    tf: 'Arrivée main artiste : noir total, puis les trois ponts se rallument du fond vers le public et la pluie se met à tomber. Les draps s’embrasent, les beams et les fleurs flashent.',
+    tf: 'Arrivée main artiste : noir total, compte à rebours dans les losanges, une ligne rouge balaie les trois ponts aller-retour, puis tout s’allume et la pluie tombe jusque dans les draps.',
     tl: 'Premier morceau de Piazza : noir total, la lune s’allume en pleine lune, son halo de barres s’embrase et les 300 sphères s’allument de la scène jusqu’au fond du hall.'},
   {id: 'wave', label: 'Montée', tt: 'Sur les montées, des vagues courent du fond du hall jusqu’à la scène.',
     tr: 'Sur les montées, des ondes partent du DJ et traversent la pluie jusqu’au fond, comme le son.',
@@ -2579,12 +2615,12 @@ function frame() {
   }
   updateRig(now, t);
   if (tick++ % 2 === 0) drawScreen(now, mode.screen(t));
-  spot.intensity = mode.id === 'm1' ? 1.3 : 1.0;
+  spot.intensity = mode.id === 'm1' ? 1.3 : mode.id === 'inv' && now - modeStart < T_MSG ? 0.05 : 1.0;
   { const tt = now - modeStart, bb = tt * 2.07, bt = bb - Math.floor(bb); let cl = 0.18, rl = 0.5;
-    if (mode.id === 'inv') { cl = tt < 1.4 ? 0.02 : 0.5; rl = tt < 1.4 ? 0.05 : 0.75; }
+    if (mode.id === 'inv') { cl = tt < T_MSG ? 0.02 : 0.5; rl = tt < T_MSG ? 0.05 : 0.75; }
     else if (mode.id === 'wave') { cl = 0.25 + 0.3 * pulse(tt * 1.1); rl = 0.9; }
     else if (mode.id === 'drop') { cl = bt < 0.18 ? 0.9 : 0.2; rl = bt < 0.18 ? 1.6 : 0.6; }
-    crowdLights.forEach(l => l.intensity = cl); rim.intensity = rl; amb.intensity = mode.id === 'inv' && tt < 1.4 ? 0.04 : 0.12; }
+    crowdLights.forEach(l => l.intensity = cl); rim.intensity = rl; amb.intensity = mode.id === 'inv' && tt < T_MSG ? 0.04 : 0.12; }
   if (fly) {
     const k = Math.min(1, (now - fly.t0) / 1.2), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     camera.position.lerpVectors(fly.from.p, fly.to.p, e);
